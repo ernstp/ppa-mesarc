@@ -76,16 +76,6 @@ else
 	confflags += -Dtegra=disabled
 endif
 
-# Freedreno is on arm and arm64
-ifneq (,$(filter arm arm64,$(DEB_HOST_ARCH_CPU)))
-	FREEDRENO = yes
-endif
-ifeq ($(FREEDRENO), yes)
-	confflags += -Dfreedreno=enabled -Dfreedreno-kgsl=true
-else
-	confflags += -Dfreedreno=disabled
-endif
-
 ###
 ### Actual build
 ###
@@ -135,9 +125,6 @@ ifeq ($(ETNAVIV), yes)
 endif
 ifeq ($(TEGRA), yes)
 	dh_makeshlibs -plibdrm-tegra0 -V'libdrm-tegra0' -- -c4
-endif
-ifeq ($(FREEDRENO), yes)
-	dh_makeshlibs -plibdrm-freedreno1 -V'libdrm-freedreno1 (>= 2.4.97)' -- -c4
 endif
 
 %:
