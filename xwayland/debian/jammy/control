@@ -7,7 +7,7 @@ Build-Depends:
  meson,
  pkg-config,
  quilt,
- libdrm-dev (>= 2.4.89),
+ libdrm-dev (>= 2.4.116),
  libepoxy-dev,
  libgcrypt-dev,
  libgbm-dev,

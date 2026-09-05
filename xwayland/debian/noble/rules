@@ -2,6 +2,8 @@
 
 include /usr/share/dpkg/pkg-info.mk
 
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
 SUPPORT = https://www.debian.org/support
 
 %:
@@ -9,6 +11,7 @@ SUPPORT = https://www.debian.org/support
 
 override_dh_auto_configure:
 	dh_auto_configure -- \
+		-Dxwayland_ei=portal \
 		-Dbuilder_addr="debian-x@lists.debian.org"
 		-Dbuilder_string="$(DEB_SOURCE) $(DEB_VERSION_UPSTREAM) ($(SUPPORT))"
 
@@ -17,8 +20,6 @@ override_dh_auto_install:
 
 	rm -rf debian/tmp/usr/lib/*/xorg/protocol.txt
 	rm -f debian/tmp/usr/share/man/man1/Xserver.1
-	# for now
-	rm -f debian/tmp/usr/lib/*/pkgconfig/xwayland.pc 
 
 override_dh_clean:
 	dh_clean
