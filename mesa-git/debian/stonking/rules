@@ -16,7 +16,7 @@ DEB_HOST_ARCH_CPU  ?= $(shell dpkg-architecture -qDEB_HOST_ARCH_CPU)
 LLVM_VERSION = 22
 export PATH:=/usr/lib/llvm-$(LLVM_VERSION)/bin/:$(PATH)
 
-RUST_VERSION = 1.93
+RUST_VERSION = 1.97
 export RUSTC=rustc-$(RUST_VERSION)
 
 export DEB_BUILD_MAINT_OPTIONS=optimize=-lto
