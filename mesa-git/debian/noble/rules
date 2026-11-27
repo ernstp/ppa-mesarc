@@ -39,12 +39,6 @@ else ifneq (,$(filter $(DEB_HOST_ARCH), sh4))
   # Workaround for https://gcc.gnu.org/bugzilla/show_bug.cgi?id=83143
   DEB_CFLAGS_MAINT_APPEND += -freorder-blocks-algorithm=simple
   DEB_CXXFLAGS_MAINT_APPEND += -freorder-blocks-algorithm=simple
-else ifneq (,$(filter $(DEB_HOST_ARCH), ppc64el))
-  # Workaround for https://bugs.debian.org/1092890
-  DEB_CFLAGS_MAINT_APPEND += -O1
-  DEB_CXXFLAGS_MAINT_APPEND += -O1
-  export CC := gcc-12
-  export CXX := g++-12
 endif
 buildflags = $(shell \
 	DEB_CFLAGS_MAINT_APPEND='$(DEB_CFLAGS_MAINT_APPEND)' \
@@ -52,17 +46,18 @@ buildflags = $(shell \
 	dpkg-buildflags --export=configure)
 
 EGL_PLATFORMS = x11
+GALLIUM_DEFAULTS = softpipe
 GALLIUM_DRIVERS = softpipe
+VULKAN_DEFAULTS =
 VULKAN_DRIVERS =
 VULKAN_LAYERS =
 
-confflags_SSE2 = -Dsse2=true
 confflags_TEFLON = -Dteflon=false
 
-LLVM_ARCHS     = amd64 arm64 armel armhf i386 loong64 mips64el powerpc ppc64 ppc64el riscv64 s390x sparc64 x32
+LLVM_ARCHS     = amd64 arm64 armhf i386 loong64 powerpc ppc64 ppc64el riscv64 s390x sparc64 x32
 RUSTICL_ARCHS  = DISABLEEEE
 NVK_ARCHS      = DISABLEEEE
-VALGRIND_ARCHS = amd64 arm64 armhf i386 mips64el powerpc ppc64 ppc64el s390x
+VALGRIND_ARCHS = amd64 arm64 armhf i386 powerpc ppc64 ppc64el riscv64 s390x
 
 # hurd doesn't do direct rendering
 ifeq ($(DEB_HOST_ARCH_OS), hurd)
@@ -74,31 +69,52 @@ else
   # hurd also lacks *_CLOEXEC
   EGL_PLATFORMS += wayland
 
+  GALLIUM_DEFAULTS += r300 r600 virtio_gpu
   GALLIUM_DRIVERS += nouveau r300 r600 virgl
   confflags_DIRECT_RENDERING = -Dglx-direct=true
   confflags_GBM = -Dgbm=enabled
   confflags_GALLIUM += -Dgallium-extra-hud=true
   confflags_GALLIUM += -Dlmsensors=enabled
+  confflags_GALLIUM += -Dgallium-va=enabled
+  confflags_GALLIUM += -Dvideo-codecs="all"
 
-  # Freedreno requires arm in addition
-  ifneq (,$(filter arm arm64,$(DEB_HOST_ARCH_CPU)))
-	GALLIUM_DRIVERS += freedreno
+
+  # Rocket and Teflon only support arm64
+  ifneq (,$(filter $(DEB_HOST_ARCH), arm64))
+	GALLIUM_DRIVERS += rocket
+	confflags_TEFLON = -Dteflon=true
   endif
 
   # etnaviv, tegra, vc4 and v3d kernel support are only available on armhf and arm64
   ifneq (,$(filter $(DEB_HOST_ARCH), armhf arm64))
+	GALLIUM_DEFAULTS += panfrost v3d vmwgfx
 	GALLIUM_DRIVERS += etnaviv panfrost svga tegra vc4 v3d
-	VULKAN_DRIVERS += broadcom freedreno panfrost
+	VULKAN_DEFAULTS += v3dv panvk
+	VULKAN_DRIVERS += broadcom panfrost
   endif
 
   ifneq (,$(filter $(DEB_HOST_ARCH), armhf arm64 loong64 riscv64))
 	GALLIUM_DRIVERS += lima
   endif
 
+  ifneq (,$(filter $(DEB_HOST_ARCH), armhf arm64 riscv64))
+	VULKAN_DEFAULTS += pvr
+	VULKAN_DRIVERS += imagination
+  endif
+
   # Build intel drivers on archs where libdrm-intel is installed
   ifneq (,$(filter $(DEB_HOST_ARCH), amd64 i386 x32))
-	GALLIUM_DRIVERS += crocus i915 iris svga
-	VULKAN_DRIVERS += intel intel_hasvk
+	GALLIUM_DEFAULTS += crocus vmwgfx
+	GALLIUM_DRIVERS += crocus i915 svga
+	VULKAN_DEFAULTS += hasvk
+	VULKAN_DRIVERS += intel_hasvk
+  endif
+
+  ifneq (,$(filter $(DEB_HOST_ARCH), amd64 arm64 i386 loong64 x32 ppc64el riscv64))
+	GALLIUM_DEFAULTS += iris
+	GALLIUM_DRIVERS += iris
+	VULKAN_DEFAULTS += anv
+	VULKAN_DRIVERS += intel
   endif
 
   ifneq (,$(filter $(DEB_HOST_ARCH), $(VALGRIND_ARCHS)))
@@ -106,21 +122,34 @@ else
   endif
 
   # WSL supports only amd64 and arm64
-  # ifneq (,$(filter $(DEB_HOST_ARCH), amd64 arm64))
-  #	GALLIUM_DRIVERS += d3d12
-  # endif
+##  ifneq (,$(filter $(DEB_HOST_ARCH), amd64 arm64))
+##	GALLIUM_DEFAULTS += d3d12
+##	GALLIUM_DRIVERS += d3d12
+##  endif
+
+  # asahi supports only arm64, amd64 and i386
+  ifneq (,$(filter $(DEB_HOST_ARCH), arm64 amd64 i386))
+	GALLIUM_DEFAULTS += asahi
+	GALLIUM_DRIVERS += asahi
+	VULKAN_DEFAULTS += hk
+	VULKAN_DRIVERS += asahi
+  endif
+
+  # Enable freedreno on x86 (for FEX) and arm
+  ifneq (,$(filter $(DEB_HOST_ARCH), amd64 armhf arm64 i386))
+	GALLIUM_DEFAULTS += msm
+	GALLIUM_DRIVERS += freedreno
+	VULKAN_DEFAULTS += turnip
+	VULKAN_DRIVERS += freedreno
+  endif
 
   # LLVM is required for building r300g, radeonsi and llvmpipe drivers.
   # It's also required for building OpenCL support.
   ifneq (,$(filter $(DEB_HOST_ARCH), $(LLVM_ARCHS)))
+	GALLIUM_DEFAULTS += radeonsi zink
 	GALLIUM_DRIVERS += radeonsi zink llvmpipe
-
-	# drop virtio from armel, it doesn't build
-	ifneq (,$(filter $(DEB_HOST_ARCH), armel))
-		VULKAN_DRIVERS += amd swrast
-	else
-		VULKAN_DRIVERS += amd swrast virtio
-	endif
+	VULKAN_DEFAULTS += radv lavapipe venus
+	VULKAN_DRIVERS += amd swrast virtio
 
 	VULKAN_LAYERS += device-select intel-nullhw overlay screenshot
 	confflags_GALLIUM += -Dllvm=enabled
@@ -132,25 +161,17 @@ else
 
 	ifneq (,$(filter $(DEB_HOST_ARCH), $(NVK_ARCHS)))
 		export MESON_PACKAGE_CACHE_DIR=/usr/share/cargo/registry/
+		VULKAN_DEFAULTS += nvk
 		VULKAN_DRIVERS += nouveau
+	endif
+
+	# gfxstream only builds on 64bit
+	ifeq ($(DEB_HOST_ARCH_BITS),64)
+		VULKAN_DRIVERS += gfxstream
 	endif
   else
 	confflags_GALLIUM += -Dllvm=disabled
   endif
-
-  ifeq (,$(filter pkg.mesa.nolibva,$(DEB_BUILD_PROFILES)))
-	confflags_GALLIUM += -Dgallium-va=enabled
-	confflags_GALLIUM += -Dvideo-codecs="all"
-  endif
-
-  # Teflon only supports arm64
-  ifneq (,$(filter $(DEB_HOST_ARCH), arm64))
-	confflags_TEFLON = -Dteflon=true
-  endif
-endif
-
-ifeq ($(DEB_HOST_ARCH), i386)
-	confflags_SSE2 = -Dsse2=false
 endif
 
 empty:=
@@ -173,6 +194,7 @@ confflags += \
 	-Dplatforms="[$(EGL_PLATFORMS_LIST)]" \
 	-Dvulkan-drivers="[$(VULKAN_DRIVERS_LIST)]" \
 	-Dvulkan-layers="[$(VULKAN_LAYERS_LIST)]" \
+	-Dvulkan-manifest-per-architecture=false \
 	-Dglvnd=enabled \
 	-Db_ndebug=true \
 	-Dbuild-tests=false \
@@ -181,19 +203,15 @@ confflags += \
 	$(confflags_GBM) \
 	$(confflags_GALLIUM) \
 	$(confflags_GLES) \
-	$(confflags_SSE2) \
 	$(confflags_VALGRIND) \
 	$(confflags_TEFLON)
 
 
 rewrite_wrap_files:
-	cp -r subprojects subprojects-save
-	./debian/get-wraps-from-cargo-registry.py --cargo-registry /usr/share/cargo/registry/
-	touch subprojects/rewrite
+	debian/get-wraps-from-cargo-registry.py --cargo-registry /usr/share/cargo/registry
 
 override_dh_clean: regen_control
 	dpkg-parsechangelog | awk '/^Version:/ {print $$2}' | sed 's/-.*//;s/~/-/' > VERSION
-	rm -rf .pc
 	rm -rf build
 	rm -rf configure bin/config.guess bin/config.sub config.h.in
 	rm -rf $$(find -name Makefile.in)
@@ -244,28 +262,35 @@ override_dh_install:
 	# use -f here though
 	rm -f debian/tmp/usr/lib/*/libgrl.a
 
+	# meant for CI
+	rm debian/tmp/usr/bin/amdgpu_list_devices
+
 	# Copy the hardlinked *_dri.so correctly.
 	install -m755 -d debian/libgl1-mesa-dri/usr/lib/${DEB_HOST_MULTIARCH}/dri/
 	mv debian/tmp/usr/lib/${DEB_HOST_MULTIARCH}/dri/*_dri.so \
 	   debian/libgl1-mesa-dri/usr/lib/${DEB_HOST_MULTIARCH}/dri/
 
   ifneq ($(DEB_HOST_ARCH_OS), hurd)
-    ifeq (,$(filter pkg.mesa.nolibva,$(DEB_BUILD_PROFILES)))
 	# Copy the hardlinked va drivers correctly.
-	install -m755 -d debian/mesa-va-drivers/usr/lib/${DEB_HOST_MULTIARCH}/dri/
+	install -m755 -d debian/mesa-libgallium/usr/lib/${DEB_HOST_MULTIARCH}/dri/
 	mv debian/tmp/usr/lib/${DEB_HOST_MULTIARCH}/dri/*_drv_video.so \
-	   debian/mesa-va-drivers/usr/lib/${DEB_HOST_MULTIARCH}/dri/
-    endif
+	   debian/mesa-libgallium/usr/lib/${DEB_HOST_MULTIARCH}/dri/
   endif
 
-  ifneq (,$(filter $(DEB_HOST_ARCH), $(RUSTICL_ARCHS)))
-	install -m755 -d debian/mesa-opencl-icd/etc/OpenCL/vendors
-	mv debian/tmp/etc/OpenCL/vendors/rusticl.icd \
-	   debian/mesa-opencl-icd/etc/OpenCL/vendors
-	install -m755 -d debian/mesa-opencl-icd/usr/lib/${DEB_HOST_MULTIARCH}/
-	mv debian/tmp/usr/lib/${DEB_HOST_MULTIARCH}/libRusticlOpenCL* \
-	   debian/mesa-opencl-icd/usr/lib/${DEB_HOST_MULTIARCH}/
-  endif
+	# Handle dri/vulkan defaults before dh_install
+	install -m755 -d debian/mesa-libgallium/usr/share/drirc.d/
+	for file in $(GALLIUM_DEFAULTS); \
+	do \
+		mv debian/tmp/usr/share/drirc.d/00-$${file}-defaults.conf \
+		  debian/mesa-libgallium/usr/share/drirc.d/; \
+	done
+
+	install -m755 -d debian/mesa-vulkan-drivers/usr/share/drirc.d/
+	for file in $(VULKAN_DEFAULTS); \
+	do \
+		mv debian/tmp/usr/share/drirc.d/*-$${file}-*.conf \
+		  debian/mesa-vulkan-drivers/usr/share/drirc.d/; \
+	done
 
 	dh_install -a
 
@@ -286,8 +311,9 @@ override_dh_makeshlibs:
 
 # For maintainer use only, generate a tarball:
 gentarball:
-	git archive --format=tar upstream-experimental --prefix=$(DEB_SOURCE)-$(DEB_VERSION_UPSTREAM)/ \
-		| gzip -9 > ../$(DEB_SOURCE)_$(DEB_VERSION_UPSTREAM).orig.tar.gz
+	tar --transform 's,^.\/,$(DEB_SOURCE)-$(DEB_VERSION_UPSTREAM)/,' \
+		--exclude 'debian' --exclude '.git.*' --exclude-vcs \
+		-cJf ../$(DEB_SOURCE)_$(DEB_VERSION_UPSTREAM).orig.tar.xz .
 
 regen_control:
 	sed -e"s,@LLVM_VERSION@,$(LLVM_VERSION),g" \
@@ -295,5 +321,5 @@ regen_control:
 	    -e"s,@RUSTICL_ARCHS@,$(RUSTICL_ARCHS),g" \
 	    -e"s,@NVK_ARCHS@,$(NVK_ARCHS),g" \
 	    -e"s,@VALGRIND_ARCHS@,$(VALGRIND_ARCHS),g" \
-		-e"s,@RUST_VERSION@,$(RUST_VERSION),g" \
+	    -e"s,@RUST_VERSION@,$(RUST_VERSION),g" \
 	    debian/control.in > debian/control
