@@ -25,7 +25,7 @@ Build-Depends:
  libpng-dev [amd64 arm64 armhf i386 loong64 powerpc ppc64 ppc64el riscv64 s390x sparc64 x32],
  librust-paste-dev [amd64],
  librust-rustc-hash-2-dev [amd64],
- librust-syn-dev (>= 2.0.48) [amd64],
+ librust-syn-dev (>= 2.0.48) [amd64 arm64],
  libsensors-dev [!hurd-any],
  libva-dev (>= 1.6.0) [linux-any],
  libvulkan-dev [amd64 arm64 armhf i386 loong64 powerpc ppc64 ppc64el riscv64 s390x sparc64 x32],

@@ -25,7 +25,7 @@ Build-Depends:
  libpng-dev [@LLVM_ARCHS@],
  librust-paste-dev [@NVK_ARCHS@],
  librust-rustc-hash-2-dev [@NVK_ARCHS@],
- librust-syn-dev (>= 2.0.48) [@NVK_ARCHS@],
+ librust-syn-dev (>= 2.0.48) [@RUSTICL_ARCHS@],
  libsensors-dev [!hurd-any],
  libva-dev (>= 1.6.0) [linux-any],
  libvulkan-dev [@LLVM_ARCHS@],

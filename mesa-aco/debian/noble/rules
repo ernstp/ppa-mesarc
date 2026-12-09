@@ -165,10 +165,10 @@ else
 		VULKAN_DRIVERS += nouveau
 	endif
 
-	# gfxstream only builds on 64bit
-	ifeq ($(DEB_HOST_ARCH_BITS),64)
-		VULKAN_DRIVERS += gfxstream
-	endif
+	# now needs rust-syn-2
+	#ifeq ($(DEB_HOST_ARCH_BITS),64)
+	#	VULKAN_DRIVERS += gfxstream
+	#endif
   else
 	confflags_GALLIUM += -Dllvm=disabled
   endif
